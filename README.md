@@ -53,7 +53,11 @@ chmod +x install.sh && sudo ./install.sh
 | -------- | ----------- | ----- |
 | `admin`  | `admin`     | admin |
 
-> ⚠️ **Segera ganti password `admin`** lewat **Admin → Users** setelah instalasi. Password yang sudah diganti tidak akan tertimpa saat update.
+> ⚠️ **Segera ganti password `admin`** lewat **Admin → Users** setelah instalasi. Password dan role yang sudah diganti tidak akan tertimpa saat update.
+
+### Kredensial TR-069 di ONT
+
+Provision `inform` otomatis menyetel ACS Username/Password dan Connection Request Username/Password di ONT menjadi `admin` / `acsadmin12345`, serta Periodic Inform tiap 200 detik. Detail: [CARA_SUNTIK_AUTH_ONT.md](CARA_SUNTIK_AUTH_ONT.md).
 
 ---
 
@@ -120,7 +124,7 @@ sudo bash reinstall.sh
 - **NBI tidak memiliki autentikasi**, sehingga installer membatasinya ke `127.0.0.1` (`GENIEACS_NBI_INTERFACE`). Script automasi yang memakai NBI harus dijalankan di server GenieACS itu sendiri.
 - **JWT secret UI** (`GENIEACS_UI_JWT_SECRET` di `/opt/genieacs/genieacs.env`) dibuat acak saat instalasi. Jangan sebarkan isi file ini: siapa pun yang memegang nilai tersebut bisa login sebagai admin tanpa password.
 - Fallback MongoDB via Docker hanya dibuka ke `127.0.0.1:27017`.
-- Role `user` memiliki akses tulis ke Provisions/Presets/Config. Turunkan ke akses baca (2) sebelum memberikan role ini ke teknisi.
+- Role `user` ditujukan untuk operator: akses penuh ke Devices & Faults, **hanya baca** untuk Config, Presets, Provisions, dan Files. Pengaturan sistem dilakukan lewat akun ber-role `admin`.
 
 ---
 
@@ -130,7 +134,7 @@ Proyek ini dibangun dan dikembangkan berkat inspirasi, kontribusi, serta dokumen
 
 - **[GenieACS Core Team](https://genieacs.com/)**: Pembuat dan pengembang utama platform open-source GenieACS TR-069 Auto Configuration Server.
 - **[Bery Indo (beryindo/genieacs)](https://github.com/beryindo/genieacs)**: Basis repositori, instalasi, dan penyedia konsep TR-069 GenieACS untuk komunitas ISP Indonesia.
-- **[R-Tech (R-Tech Support & Script)](https://wa.me/628985560932)**: Pengembangan engine script *Virtual Parameters* multi-vendor cerdas (dukungan multi-model ZTE, V-SOL, C-Data, D-Link, HSGQ, TDTC, Fiberhome, Huawei, Nokia/Alcatel, regresi linier suhu, dan deteksi otomatis PON mode).
+- **[R-Tech (R-Tech Support & Script)](https://wa.me/628985560932)**: Pengembangan engine script *Virtual Parameters* multi-vendor cerdas (dukungan multi-model ZTE, V-SOL, C-Data, D-Link, HSGQ, TDTC, Fiberhome, Huawei, Nokia/Alcatel, regresi linier suhu, dan deteksi otomatis PON mode). Di repo ini script tersebut disimpan dalam versi terbaca (tanpa obfuscation) dengan beberapa perbaikan bug.
 - **[Alijaya Net (alijayanet/genieacs-multitab)](https://github.com/alijayanet/genieacs-multitab)**: Inspirasi awal kustomisasi antarmuka UI Multi-Tab GenieACS.
 - **[Safrin Network (safrinnetwork/GACS-Ubuntu-22.04)](https://github.com/safrinnetwork/GACS-Ubuntu-22.04)**: Kontribusi otomasi script installer dan konfigurasi GenieACS di Ubuntu.
 - **Komunitas TR-069 GenieACS Indonesia**: Rekan-rekan teknisi NOC dan pegiat RT-RW Net yang terus berbagi parameter data model ONT (ZTE, Huawei, Fiberhome, dll).
