@@ -32,7 +32,7 @@ sequenceDiagram
     ONT-->>ACS: SetParameterValuesResponse (Status: 0 / Sukses)
     Note over ACS: 3. GenieACS Otomatis Update Database Internal
     Note over ACS,ONT: 4. Kredensial Sinkron - Summon Siap Digunakan
-    ACS->>ONT: HTTP GET ConnectionRequestURL (Digest Auth: superadmin:superadmin)
+    ACS->>ONT: HTTP GET ConnectionRequestURL (Digest Auth: admin:acsadmin12345)
     ONT-->>ACS: 200 OK (Summon Berhasil)
 ```
 
@@ -40,35 +40,42 @@ sequenceDiagram
 
 ## 3. Langkah Konfigurasi GenieACS
 
-### A. Daftarkan Script Provision (`update_auth`)
-Buat provision baru di menu **Admin > Provisions** (atau via NBI API `PUT /provisions/update_auth`):
+> Konfigurasi ini **sudah termasuk** di folder `db/` sebagai provision `inform` dan preset `inform` (weight `-10`, tanpa precondition, jalan di setiap sesi). Setelah `install.sh`, tidak perlu membuat manual. Langkah di bawah hanya untuk server custom.
+>
+> Config `cwmp.connectionRequestAuth` menerima: `AUTH(username param,"acsadmin12345") || AUTH("admin","acsadmin12345") || AUTH("acs","acsadmin12345")` atau username/password yang tersimpan di device.
+
+### A. Daftarkan Script Provision (`inform`)
+Buat provision baru di menu **Admin > Provisions** (atau via NBI API `PUT /provisions/inform`):
 
 ```javascript
 // Target parameter TR-069 ManagementServer
 const mgmt = "InternetGatewayDevice.ManagementServer.";
 
-// 1. Suntikkan username dan password Connection Request ke ONT
-declare(mgmt + "ConnectionRequestUsername", {value: 1}, {value: "superadmin"});
-declare(mgmt + "ConnectionRequestPassword", {value: 1}, {value: "superadmin"});
+// 1. ACS Username/Password + Connection Request credentials
+declare(mgmt + "Username", {value: 1}, {value: "admin"});
+declare(mgmt + "Password", {value: 1}, {value: "acsadmin12345"});
+declare(mgmt + "ConnectionRequestUsername", {value: 1}, {value: "admin"});
+declare(mgmt + "ConnectionRequestPassword", {value: 1}, {value: "acsadmin12345"});
 
 // 2. Aktifkan Periodic Inform agar ONT rutin menyapa ACS
 declare(mgmt + "PeriodicInformEnable", {value: 1}, {value: true});
-declare(mgmt + "PeriodicInformInterval", {value: 1}, {value: 300}); // Tiap 300 detik (5 menit)
+declare(mgmt + "PeriodicInformInterval", {value: 1}, {value: 200}); // Tiap 200 detik
+
+// 3. ZTE: matikan random inform (attr null: tidak di-fetch, hanya ditulis bila parameter ada, aman untuk non-ZTE)
+declare("InternetGatewayDevice.ManagementServer.X_CU_RandomInformEnable", null, {value: false});
 ```
 
 > **Catatan Sintaks:**
 > - `{value: 1}` pada argumen kedua memastikan GenieACS mengirim perintah commit/tulis ke ONT (*CPE write*).
-> - Nilai `"superadmin"` adalah contoh kredensial standar yang disepakati untuk ACS dan ONT.
+> - Nilai `admin` / `acsadmin12345` adalah kredensial standar untuk ACS dan Connection Request.
 
 ### B. Hubungkan ke Preset (Triggers)
 Di menu **Admin > Presets**, buat rule baru:
-- **Name:** `update_auth`
-- **Events:**
-  - `0 BOOTSTRAP` (Saat ONT pertama kali terdeteksi)
-  - `1 BOOT` (Saat ONT reboot / baru dinyalakan)
-  - `2 PERIODIC` (Saat detak jantung rutin ONT dikirim)
-- **Weight:** `0`
-- **Provisions:** `update_auth` (atau disatukan ke dalam provision `default`)
+- **Name:** `inform`
+- **Events:** kosong (jalan di setiap sesi)
+- **Precondition:** kosong
+- **Weight:** `-10`
+- **Provisions:** `inform`
 
 ---
 
@@ -81,16 +88,19 @@ const http = require('http');
 
 const provisionScript = `
 const mgmt = "InternetGatewayDevice.ManagementServer.";
-declare(mgmt + "ConnectionRequestUsername", {value: 1}, {value: "superadmin"});
-declare(mgmt + "ConnectionRequestPassword", {value: 1}, {value: "superadmin"});
+declare(mgmt + "Username", {value: 1}, {value: "admin"});
+declare(mgmt + "Password", {value: 1}, {value: "acsadmin12345"});
+declare(mgmt + "ConnectionRequestUsername", {value: 1}, {value: "admin"});
+declare(mgmt + "ConnectionRequestPassword", {value: 1}, {value: "acsadmin12345"});
 declare(mgmt + "PeriodicInformEnable", {value: 1}, {value: true});
-declare(mgmt + "PeriodicInformInterval", {value: 1}, {value: 300});
+declare(mgmt + "PeriodicInformInterval", {value: 1}, {value: 200});
+declare(mgmt + "X_CU_RandomInformEnable", null, {value: false});
 `;
 
 const req = http.request({
   hostname: '127.0.0.1', // NBI hanya listen di localhost: jalankan script ini di server GenieACS
   port: 7557,
-  path: '/provisions/update_auth',
+  path: '/provisions/inform',
   method: 'PUT',
   headers: { 'Content-Type': 'text/plain' }
 }, (res) => {

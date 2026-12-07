@@ -67,6 +67,8 @@ git pull origin main
 sudo bash install.sh
 ```
 
+> `install.sh` bisa dijalankan non-interaktif dengan `sudo bash install.sh -y`. Versi GenieACS dipatok ke versi yang dibundel di folder `genieacs/` (1.2.16); tidak ada lagi prompt versi.
+
 | Komponen                                                       | Saat update                                                        |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Node.js, MongoDB, paket GenieACS                               | Tidak di-install ulang (jika service mati, cukup dinyalakan)       |
@@ -92,6 +94,8 @@ Setelah update, lakukan **Hard Refresh** (`Ctrl + Shift + R` atau `Ctrl + F5`) p
 sudo bash reinstall.sh
 ```
 
+`reinstall.sh` menghapus instalasi lama beserta database, lalu otomatis menjalankan `install.sh -y`.
+
 > ⚠️ **SELURUH DATABASE GENIEACS DIHAPUS PERMANEN**: semua data perangkat ONT, tag/lokasi, task, fault, user, dan konfigurasi buatan sendiri. ONT akan muncul kembali setelah inform berikutnya, tetapi tag & riwayatnya hilang. Backup terlebih dahulu jika perlu:
 >
 > ```bash
@@ -99,76 +103,6 @@ sudo bash reinstall.sh
 > ```
 >
 > Untuk sekadar update tanpa kehilangan data, gunakan `install.sh`.
-
----
-
-## Instalasi Menggunakan Docker
-
-### Persyaratan
-
-- Docker Engine 20.10.0 atau lebih baru
-- Docker Compose 2.0.0 atau lebih baru
-- Minimal 2GB RAM (4GB direkomendasikan)
-- Minimal 10GB ruang disk
-
-### Langkah-langkah Instalasi
-
-1. **Clone Repository**
-
-   ```bash
-   git clone https://github.com/SN1303/GACS-multitabV2.git
-   cd GACS-multitabV2
-   ```
-
-2. **Persiapan Direktori**
-
-   ```bash
-   mkdir -p db ext logs config
-   chmod -R 777 db ext logs
-   ```
-
-3. **Konfigurasi Awal**
-   - Salin file konfigurasi contoh:
-     ```bash
-     cp config/genieacs.json.example config/genieacs.json
-     ```
-   - Edit file konfigurasi sesuai kebutuhan:
-     ```bash
-     nano config/genieacs.json
-     ```
-
-4. **Jalankan dengan Docker Compose**
-
-   ```bash
-   # Bangun dan jalankan container
-   docker-compose up -d --build
-
-   # Pantau log
-   docker-compose logs -f
-   ```
-
-5. **Akses GenieACS**
-   - Web UI: `http://localhost:3000` (atau IP Server Anda)
-     - Username default: `admin`
-     - Password default: `admin`
-   - API NBI: `http://localhost:7557`
-   - CWMP (TR-069): `http://your-server-ip:7547`
-
-### Perintah Penting Docker
-
-```bash
-# Menjalankan perintah di dalam container
-docker-compose exec genieacs <command>
-
-# Melihat log
-docker-compose logs -f
-
-# Menghentikan semua layanan
-docker-compose down
-
-# Restart layanan
-docker-compose restart
-```
 
 ---
 

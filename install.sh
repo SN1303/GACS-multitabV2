@@ -41,18 +41,22 @@ echo -e "${GREEN}===============================================================
 echo -e "${GREEN}OS System    : ${DISTRO_ID} ${DISTRO_VERSION} (${DISTRO_CODENAME}) - Arch: ${ARCH}${NC}"
 echo -e "${GREEN}IP Server    : ${local_ip}${NC}"
 echo -e "${GREEN}============================================================================${NC}"
-echo -e "${YELLOW} Apakah anda ingin melanjutkan instalasi GenieACS Multitab? (y/n)${NC}"
-read confirmation
+if [ "$1" == "-y" ] || [ "$ASSUME_YES" == "1" ]; then
+    echo -e "${GREEN}Mode non-interaktif (-y): konfirmasi dilewati.${NC}"
+else
+    echo -e "${YELLOW} Apakah anda ingin melanjutkan instalasi GenieACS Multitab? (y/n)${NC}"
+    read confirmation
 
-if [ "$confirmation" != "y" ]; then
-    echo -e "${YELLOW}Instalasi dibatalkan. Tidak ada perubahan pada sistem anda.${NC}"
-    exit 0
+    if [ "$confirmation" != "y" ]; then
+        echo -e "${YELLOW}Instalasi dibatalkan. Tidak ada perubahan pada sistem anda.${NC}"
+        exit 0
+    fi
+
+    for ((i = 3; i >= 1; i--)); do
+        echo "Melanjutkan dalam $i detik... Tekan Ctrl+C untuk membatalkan"
+        sleep 1
+    done
 fi
-
-for ((i = 3; i >= 1; i--)); do
-    echo "Melanjutkan dalam $i detik... Tekan Ctrl+C untuk membatalkan"
-    sleep 1
-done
 
 # ============================================================================
 # 1. INSTALL NODE.JS 20
@@ -157,18 +161,14 @@ install_genieacs() {
     echo -e "${YELLOW}⚙️  [3/4] Menginstal Layanan GenieACS & Konfigurasi...${NC}"
     echo -e "${BLUE}============================================================================${NC}"
 
-    TARGET_VERSION="1.2.13"
-    LATEST_VERSION=$(curl -s https://api.github.com/repos/genieacs/genieacs/releases/latest 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"v?([^"]+)".*/\1/')
-    if [ -n "$LATEST_VERSION" ] && [ "$LATEST_VERSION" != "1.2.13" ]; then
-        echo -e "${YELLOW}Apakah ingin menginstal GenieACS versi terbaru (v${LATEST_VERSION})? (y/N - default: v1.2.13):${NC}"
-        read -t 15 update_choice || update_choice="n"
-        if [[ "$update_choice" =~ ^[Yy]$ ]]; then
-            TARGET_VERSION="$LATEST_VERSION"
-        fi
-    fi
+    # Versi mengikuti folder genieacs/ di repo (di-copy menimpa paket NPM nanti), supaya file tidak campur versi.
+    TARGET_VERSION=$(node -p "require('$SCRIPT_DIR/genieacs/package.json').version" 2>/dev/null || echo "1.2.16")
 
     echo -e "${YELLOW}-> Menginstal GenieACS v${TARGET_VERSION} via NPM...${NC}"
-    npm install -g "genieacs@${TARGET_VERSION}" --force
+    npm install -g "genieacs@${TARGET_VERSION}" --force || {
+        echo -e "${RED}❌ Gagal menginstal GenieACS v${TARGET_VERSION} via NPM.${NC}"
+        exit 1
+    }
 
     BIN_DIR=$(dirname "$(which genieacs-cwmp 2>/dev/null || echo "/usr/bin/genieacs-cwmp")")
     if [ "$BIN_DIR" != "/usr/bin" ] && [ -f "$BIN_DIR/genieacs-cwmp" ]; then
@@ -208,15 +208,18 @@ EOF
         cat << EOF > /etc/systemd/system/genieacs-${service}.service
 [Unit]
 Description=GenieACS ${service^^}
-After=network.target
+Wants=network-online.target
+After=network-online.target mongod.service docker.service
 
 [Service]
 User=genieacs
 EnvironmentFile=/opt/genieacs/genieacs.env
 ExecStart=/usr/bin/genieacs-${service}
+Restart=on-failure
+RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target
 EOF
     done
 
@@ -272,27 +275,6 @@ install_multitab_and_restore() {
             echo -e "${RED}⚠️  mongorestore tidak ditemukan. Melewati restore DB otomatis.${NC}"
         fi
 
-        # Auto-update IP Server pada provision 'inform'
-        if [ -n "$local_ip" ]; then
-            echo -e "${YELLOW}-> Mengatur IP Server otomatis (http://${local_ip}:7547) pada provision 'inform'...${NC}"
-            node -e "
-            try {
-                const { MongoClient } = require('$NODE_MODULES_DIR/genieacs/node_modules/mongodb');
-                MongoClient.connect('mongodb://127.0.0.1/genieacs').then(async client => {
-                    const db = client.db();
-                    const doc = await db.collection('provisions').findOne({_id: 'inform'});
-                    if (doc && doc.script) {
-                        const newScript = doc.script.replace(/http:\/\/[0-9\.]+:7547/g, 'http://${local_ip}:7547');
-                        await db.collection('provisions').updateOne({_id: 'inform'}, { \$set: { script: newScript } });
-                        console.log('✅ IP Provision inform otomatis diperbarui ke http://${local_ip}:7547');
-                    }
-                    await client.close();
-                }).catch((e) => { console.log('Gagal konek mongo:', e.message); });
-            } catch (e) {
-                console.log('Catched:', e.message);
-            }
-            " 2>/dev/null || true
-        fi
     fi
 
     # Buka firewall UFW jika aktif
